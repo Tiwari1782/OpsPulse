@@ -10,8 +10,9 @@ export default function VerifyOtpPage() {
   const location = useLocation();
   const state = location.state || {};
 
+  const [orgSlug] = useState(state.orgSlug || "");
   const [channel] = useState(state.channel || "email");
-  const [identifier] = useState(state.identifier || "test@example.com");
+  const [identifier] = useState(state.identifier || "");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -21,13 +22,12 @@ export default function VerifyOtpPage() {
     setErrorMsg("");
     setLoading(true);
     try {
-      const data = await verifyOtp({ channel, identifier, otp });
+      const data = await verifyOtp({ orgSlug, channel, identifier, otp });
       const token = data.accessToken;
 
       storeAccessToken(token);
       setAccessToken(token);
 
-      // role-based routing
       const role = data.user?.role || "user";
       navigate(role === "admin" ? "/app/admin" : "/app/user", { replace: true });
     } catch (err) {
@@ -45,18 +45,16 @@ export default function VerifyOtpPage() {
             <Typography variant="h5" fontWeight={800}>
               Verify OTP
             </Typography>
+
             <Typography color="text.secondary">
+              Org: <b>{orgSlug || "(missing org slug)"}</b>
+              <br />
               Sent to: <b>{identifier}</b> ({channel})
             </Typography>
 
             <Box component="form" onSubmit={onSubmit}>
               <Stack spacing={2}>
-                <TextField
-                  label="OTP"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  required
-                />
+                <TextField label="OTP" value={otp} onChange={(e) => setOtp(e.target.value)} required />
 
                 {errorMsg ? (
                   <Typography color="error" variant="body2">
@@ -64,7 +62,7 @@ export default function VerifyOtpPage() {
                   </Typography>
                 ) : null}
 
-                <Button type="submit" variant="contained" disabled={loading}>
+                <Button type="submit" variant="contained" disabled={loading || !orgSlug}>
                   {loading ? "Verifying..." : "Verify & Login"}
                 </Button>
 

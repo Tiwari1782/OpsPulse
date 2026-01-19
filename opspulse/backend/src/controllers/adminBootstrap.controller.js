@@ -47,7 +47,7 @@ async function bootstrapAdminController(req, res) {
     userAgent: req.headers["user-agent"],
   });
 
-  res.cookie(env.COOKIE_NAME, refreshToken, refreshCookieOptions());
+  res.cookie(process.env.COOKIE_NAME || "opspulse_rt", refreshToken, refreshCookieOptions());
   res.json({
     ok: true,
     org: { id: org._id, name: org.name, slug: org.slug },

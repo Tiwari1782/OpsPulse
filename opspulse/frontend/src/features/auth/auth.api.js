@@ -1,12 +1,12 @@
 import { api } from "../../app/apiClient";
 
-export async function requestOtp({ channel, identifier }) {
-  const { data } = await api.post("/auth/request-otp", { channel, identifier });
+export async function requestOtp({ orgSlug, channel, identifier }) {
+  const { data } = await api.post("/auth/request-otp", { orgSlug, channel, identifier });
   return data;
 }
 
-export async function verifyOtp({ channel, identifier, otp }) {
-  const { data } = await api.post("/auth/verify-otp", { channel, identifier, otp });
+export async function verifyOtp({ orgSlug, channel, identifier, otp }) {
+  const { data } = await api.post("/auth/verify-otp", { orgSlug, channel, identifier, otp });
   return data;
 }
 

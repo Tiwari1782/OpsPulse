@@ -7,12 +7,11 @@ const {
   refreshCookieOptions,
 } = require("../services/token.service");
 const { env } = require("../config/env");
+const { getOrgBySlugOrThrow } = require("../services/org.service");
 
 async function requestOtpController(req, res) {
-  //   console.log("request-otp body =>", req.body);
-
   const body = req.body || {};
-  const { channel, identifier } = body;
+  const { orgSlug, channel, identifier } = body;
 
   if (!["email", "sms"].includes(channel)) {
     return res.status(400).json({ error: { message: "Invalid channel" } });
@@ -21,13 +20,44 @@ async function requestOtpController(req, res) {
     return res.status(400).json({ error: { message: "Identifier required" } });
   }
 
-  const result = await requestOtp({ channel, identifier, purpose: "login" });
+  const org = await getOrgBySlugOrThrow(orgSlug);
+
+  const normalizedIdentifier =
+    channel === "email"
+      ? String(identifier).trim().toLowerCase()
+      : String(identifier).trim();
+
+  // invite-only check BEFORE sending OTP
+  const userQuery =
+    channel === "email"
+      ? { orgId: org._id, email: normalizedIdentifier }
+      : { orgId: org._id, phone: normalizedIdentifier };
+
+  const user = await User.findOne(userQuery).select("_id status");
+  if (!user) {
+    return res.status(403).json({
+      error: { message: "User not invited. Ask your admin to invite you." },
+    });
+  }
+  if (user.status && user.status !== "active") {
+    return res
+      .status(403)
+      .json({ error: { message: "Account disabled. Contact admin." } });
+  }
+
+  const result = await requestOtp({
+    orgId: org._id,
+    channel,
+    identifier: normalizedIdentifier,
+    purpose: "login",
+  });
+
   res.json({ ok: true, expiresAt: result.expiresAt });
 }
 
 async function verifyOtpController(req, res) {
   const body = req.body || {};
-  const { channel, identifier, otp } = body;
+  const { orgSlug, channel, identifier, otp } = body;
 
   if (!["email", "sms"].includes(channel)) {
     return res.status(400).json({ error: { message: "Invalid channel" } });
@@ -38,29 +68,44 @@ async function verifyOtpController(req, res) {
       .json({ error: { message: "identifier and otp required" } });
   }
 
-  await verifyOtp({ channel, identifier, otp, purpose: "login" });
+  const org = await getOrgBySlugOrThrow(orgSlug);
+
+  const normalizedIdentifier =
+    channel === "email"
+      ? String(identifier).trim().toLowerCase()
+      : String(identifier).trim();
+
+  await verifyOtp({
+    orgId: org._id,
+    channel,
+    identifier: normalizedIdentifier,
+    otp: String(otp).trim(),
+    purpose: "login",
+  });
 
   const userQuery =
     channel === "email"
-      ? { email: identifier.toLowerCase() }
-      : { phone: identifier };
+      ? { orgId: org._id, email: normalizedIdentifier }
+      : { orgId: org._id, phone: normalizedIdentifier };
 
-  let user = await User.findOne(userQuery);
+  const user = await User.findOne(userQuery);
 
   if (!user) {
-    user = await User.create({
-      ...userQuery,
-      role: "user",
-      ...(channel === "email"
-        ? { isEmailVerified: true }
-        : { isPhoneVerified: true }),
+    return res.status(403).json({
+      error: { message: "User not invited. Ask your admin to invite you." },
     });
-  } else {
-    if (channel === "email") user.isEmailVerified = true;
-    if (channel === "sms") user.isPhoneVerified = true;
-    user.lastLoginAt = new Date();
-    await user.save();
   }
+
+  if (user.status && user.status !== "active") {
+    return res.status(403).json({
+      error: { message: "Account disabled. Contact admin." },
+    });
+  }
+
+  if (channel === "email") user.isEmailVerified = true;
+  if (channel === "sms") user.isPhoneVerified = true;
+  user.lastLoginAt = new Date();
+  await user.save();
 
   const accessToken = signAccessToken(user);
   const { token: refreshToken } = await issueRefreshToken({
@@ -76,32 +121,44 @@ async function verifyOtpController(req, res) {
     user: {
       id: user._id,
       role: user.role,
+      orgId: user.orgId,
+      email: user.email || null,
+      phone: user.phone || null,
+      status: user.status || "active",
+    },
+    org: { id: org._id, name: org.name, slug: org.slug },
+  });
+}
+
+async function meController(req, res) {
+  const user = await User.findById(req.user.id).select(
+    "_id role orgId email phone status"
+  );
+
+  if (!user) {
+    return res.status(401).json({ error: { message: "User not found" } });
+  }
+
+  res.json({
+    ok: true,
+    user: {
+      id: user._id,
+      role: user.role,
+      orgId: user.orgId,
       email: user.email,
       phone: user.phone,
+      status: user.status,
     },
   });
 }
 
-// add this function anywhere:
-async function meController(req, res) {
-  res.json({ ok: true, user: req.user });
-}
-
-// and export it:
-module.exports = {
-  requestOtpController,
-  verifyOtpController,
-  refreshController,
-  logoutController,
-  meController,
-};
-
 async function refreshController(req, res) {
   const rt = req.cookies[env.COOKIE_NAME];
-  if (!rt)
+  if (!rt) {
     return res
       .status(401)
       .json({ error: { message: "Missing refresh token" } });
+  }
 
   const { userId, token: newRefresh } = await rotateRefreshToken(rt, {
     ip: req.ip,
@@ -109,8 +166,9 @@ async function refreshController(req, res) {
   });
 
   const user = await User.findById(userId);
-  if (!user)
+  if (!user) {
     return res.status(401).json({ error: { message: "User not found" } });
+  }
 
   const accessToken = signAccessToken(user);
 
@@ -123,3 +181,10 @@ async function logoutController(req, res) {
   res.json({ ok: true });
 }
 
+module.exports = {
+  requestOtpController,
+  verifyOtpController,
+  meController,
+  refreshController,
+  logoutController,
+};
