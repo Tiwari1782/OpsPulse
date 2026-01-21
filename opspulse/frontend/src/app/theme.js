@@ -3,37 +3,44 @@ import { createTheme } from "@mui/material/styles";
 export const theme = createTheme({
   palette: {
     mode: "light",
-    primary: { main: "#3581B8" },
-    secondary: { main: "#FCB07E" },
+    primary: { main: "#1565C0" },   // blue
+    secondary: { main: "#0D47A1" }, // deeper blue
     background: {
-      default: "#F3F8F2",
-      paper: "#EBE9E9",
+      default: "#F5F9FF", // very light blue-white
+      paper: "#FFFFFF",
     },
     text: {
-      primary: "#1F2937",
-      secondary: "#4B5563",
+      primary: "#0B1F3A",
+      secondary: "#425B76",
     },
-    info: { main: "#94BDD5" },
-    warning: { main: "#FCB07E" },
-    divider: "#DEE2D6",
   },
   shape: { borderRadius: 12 },
   typography: {
-    fontFamily: ['Inter', 'system-ui', 'Arial', 'sans-serif'].join(","),
-    button: { textTransform: "none", fontWeight: 600 },
+    fontFamily: ["Inter", "system-ui", "Segoe UI", "Roboto", "Arial", "sans-serif"].join(","),
+    h4: { fontWeight: 800 },
+    h5: { fontWeight: 800 },
+    button: { textTransform: "none", fontWeight: 700 },
   },
   components: {
     MuiPaper: {
-      styleOverrides: { root: { backgroundImage: "none" } },
+      styleOverrides: {
+        root: {
+          border: "1px solid rgba(21, 101, 192, 0.10)",
+          boxShadow: "0 10px 30px rgba(13, 71, 161, 0.08)",
+        },
+      },
     },
     MuiButton: {
+      defaultProps: { disableElevation: true },
       styleOverrides: {
-        root: { borderRadius: 12, paddingLeft: 16, paddingRight: 16 },
+        root: { borderRadius: 10 },
       },
     },
     MuiAppBar: {
       styleOverrides: {
-        colorPrimary: { backgroundColor: "#3581B8" },
+        root: {
+          background: "linear-gradient(90deg, #0D47A1 0%, #1565C0 60%, #1E88E5 100%)",
+        },
       },
     },
   },

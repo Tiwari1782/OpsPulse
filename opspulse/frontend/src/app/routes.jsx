@@ -7,6 +7,9 @@ import AdminDashboard from "../features/dashboard/admin/AdminDashboard";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AdminRoute from "./routes/AdminRoute";
 import InviteUsersPage from "../features/admin/pages/InviteUsersPage";
+import AdminCreateJobPage from "../features/admin/pages/AdminCreateJobPage";
+import UserJobsPage from "../features/jobs/pages/UserJobsPage";
+import JobDetailPage from "../features/jobs/pages/JobDetailPage";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LoginPage /> },
@@ -18,12 +21,17 @@ export const router = createBrowserRouter([
     children: [
       { path: "user", element: <UserDashboard /> },
 
+      // Jobs
+      { path: "jobs", element: <UserJobsPage /> },
+      { path: "jobs/:id", element: <JobDetailPage /> },
+
       {
         path: "admin",
         element: <AdminRoute />,
         children: [
           { index: true, element: <AdminDashboard /> },
           { path: "invite", element: <InviteUsersPage /> },
+          { path: "jobs/create", element: <AdminCreateJobPage /> },
         ],
       },
     ],
